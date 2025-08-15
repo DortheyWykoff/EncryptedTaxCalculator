@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta http-equiv="Cross-Origin-Opener-Policy" content="same-origin" />
+    <meta http-equiv="Cross-Origin-Embedder-Policy" content="require-corp" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>🔐 Private Tax Calculator (FHE)</title>
+
+    <!-- =============== NEW THEME (only style changed) =============== -->
+    <style>
+      :root{
+        --bg-0:#f6f7fb;          /* page background */
+        --bg-1:#ffffffcc;        /* card glass */
+        --glass:#ffffff66;       /* extra glass */
+        --text-0:#0f172a;        /* title */
+        --text-1:#334155;        /* body */
+        --muted:#64748b;         /* muted text */
+        --ring:  36, 160, 237;   /* focus ring base */
+        --primary-0:#2563eb;     /* primary btn */
+        --primary-1:#4f46e5;     /* primary hover */
+        --accent-0:#0ea5e9;      /* calc btn */
+        --accent-1:#0891b2;      /* calc hover */
+        --success-0:#16a34a;     /* result btn */
+        --success-1:#0f9a43;     /* result hover */
+        --card-shadow:0 20px 60px rgba(2,8,23,.08), 0 2px 10px rgba(2,8,23,.06);
+        --ring-shadow:0 0 0 4px rgba(var(--ring), .15);
+        --border:#e2e8f0;
+      }
+
+      *{box-sizing:border-box}
+      html,body{height:100%}
+      body{
+        margin:0; font-family:"Inter", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+        color:var(--text-1);
+        background: radial-gradient(1200px 1200px at -10% -10%, #e0f2fe 0%, transparent 50%),
+                    radial-gradient(1200px 1200px at 110% 10%, #e9d5ff 0%, transparent 50%),
+                    linear-gradient(180deg, var(--bg-0), #eef2ff);
+        display:flex; align-items:center; justify-content:center; padding:24px;
+      }
+
+      .shell{width:100%; max-width:880px; display:grid; gap:18px}
+      .app{
+        background:var(--bg-1); backdrop-filter: blur(16px);
+        border:1px solid var(--border); border-radius:20px; box-shadow:var(--card-shadow);
+        overflow:hidden;
+      }
+
+      /* header */
+      .topbar{
+        display:flex; align-items:center; justify-content:space-between; padding:18px 20px; gap:12px;
+        background:linear-gradient(180deg, #ffffffd6 0%, #ffffff 60%);
+        border-bottom:1px solid var(--border);
+      }
+      .brand{display:flex; align-items:center; gap:12px}
+      .badge{width:38px; height:38px; border-radius:12px; background:linear-gradient(135deg,#60a5fa,#a78bfa); display:grid; place-items:center; color:#fff; font-weight:800; box-shadow:inset 0 0 0 1px #ffffff66}
+      h1{margin:0; font-size:1.15rem; color:var(--text-0); letter-spacing:.2px}
+      .sub{font-size:.82rem; color:var(--muted)}
+
+      /* toolbar layout (new placement) */
+      .toolbar{display:flex; flex-wrap:wrap; gap:10px}
+      .btn{appearance:none; border:1px solid var(--border); border-radius:12px; padding:10px 14px; font-weight:600; letter-spacing:.2px; cursor:pointer; transition:.25s ease; display:inline-flex; align-items:center; gap:8px}
+      .btn:disabled{opacity:.55; cursor:not-allowed}
+      .btn-primary{background:linear-gradient(180deg, #3b82f6, #4f46e5); color:#fff; border-color:transparent}
+      .btn-primary:hover:not(:disabled){filter:saturate(1.1) brightness(1.02); transform:translateY(-1px)}
+      .btn-accent{background:linear-gradient(180deg, var(--accent-0), var(--accent-1)); color:#fff; border-color:transparent}
+      .btn-accent:hover:not(:disabled){filter:saturate(1.05) brightness(1.03); transform:translateY(-1px)}
+      .btn-success{background:linear-gradient(180deg, var(--success-0), var(--success-1)); color:#fff; border-color:transparent}
+      .btn-success:hover:not(:disabled){filter:saturate(1.05) brightness(1.02); transform:translateY(-1px)}
+
+      /* body */
+      .body{display:grid; grid-template-columns: 1.2fr .8fr; gap:18px; padding:18px; align-items:start}
+      @media (max-width: 860px){.body{grid-template-columns:1fr}}
+
+      .panel{
+        background:#fff; border:1px solid var(--border); border-radius:16px; padding:18px; box-shadow:0 1px 0 #ffffff;
+      }
+      .panel h2{margin:0 0 10px; font-size:.95rem; color:var(--text-0)}
+      .row{display:grid; gap:10px}
+      label{font-size:.82rem; font-weight:600; color:var(--muted)}
+      input[type="number"]{
+        width:100%; padding:12px 14px; border-radius:12px; border:1px solid var(--border); background:#fff;
+        outline:none; font-size:1rem; text-align:center; color:var(--text-0); transition:border-color .2s, box-shadow .2s;
+      }
+      input[type="number"]:focus{border-color:#60a5fa; box-shadow:var(--ring-shadow)}
+
+      .status{
+        display:grid; gap:10px;
+      }
+      #status{background:#f1f5f9; border:1px solid var(--border); color:#0f172a; padding:12px 14px; border-radius:12px; font-weight:600}
+      #result{background:#f0fdf4; border:1px solid #bbf7d0; color:#065f46; padding:14px; border-radius:12px; font-weight:800; text-align:center}
+
+      .debug{
+        background:#0b1220; color:#7dd3fc; border:1px solid #0b1b35; border-radius:12px; padding:12px; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:.85rem; max-height:220px; overflow:auto; box-shadow:inset 0 0 0 1px #0b1b35;
+      }
+
+      /* tiny helpers */
+      .muted{color:var(--muted)}
+      .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+      .mt-10{margin-top:10px}
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <section class="app">
+        <!-- Header -->
+        <header class="topbar">
+          <div class="brand">
+            <div class="badge">F</div>
+            <div>
+              <h1>Private Tax Calculator <span class="muted">(FHE)</span></h1>
+              <div class="sub">Fully Homomorphic • 13% • Sepolia</div>
+            </div>
+          </div>
+          <!-- New placement of buttons: all controls live in the top toolbar -->
+          <div class="toolbar">
+            <button id="connect" class="btn btn-primary">🔗 Connect</button>
+            <button id="calc" class="btn btn-accent" disabled>🧮 Calculate</button>
+            <button id="getResult" class="btn btn-success" disabled>🔍 Show Result</button>
+          </div>
+        </header>
+
+        <!-- Body -->
+        <div class="body">
+          <div class="panel">
+            <h2>Income</h2>
+            <div class="row">
+              <label for="income">Your income (integer)</label>
+              <input id="income" type="number" value="100000" min="0" step="1" disabled />
+              <div class="grid-2 mt-10">
+                <div id="status">Waiting for MetaMask connection...</div>
+                <div id="result"></div>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Debug</h2>
+            <div id="debug" class="debug"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- =============== SDKs =============== -->
+    <script type="module" crossorigin src="https://cdn.zama.ai/relayer-sdk-js/0.1.2/relayer-sdk-js.js"></script>
+    <script type="module" crossorigin src="https://cdn.jsdelivr.net/npm/ethers@6.15.0/+esm"></script>
+
+    <!-- =============== JS (unchanged logic) =============== -->
+    <script type="module">
+      import { BrowserProvider, Contract } from "https://cdn.jsdelivr.net/npm/ethers@6.15.0/+esm";
+      import { initSDK, createInstance, SepoliaConfig, generateKeypair } from "https://cdn.zama.ai/relayer-sdk-js/0.1.2/relayer-sdk-js.js";
+
+      const $ = (id) => document.getElementById(id);
+      const [connectBtn, calcBtn, getResultBtn, incomeInput, status, result, debugDiv] = [
+        "connect", "calc", "getResult", "income", "status", "result", "debug"
+      ].map($);
+
+      // put your deployed address here if different
+      const CONTRACT_ADDRESS = "0x70fB9cB839B71A2cE08C9b389bCF8568F9DA4511";
+      const KMS_ADDRESS      = "0x1364cBBf2cDF5032C47d8226a6f6FBD2AFCDacAC";
+      const RELAYER_URL      = "https://relayer.testnet.zama.cloud";
+
+      const taxAbi = [
+        { inputs:[{name:"incomeEnc",type:"bytes32"},{name:"proof",type:"bytes"}], name:"calculateTax", outputs:[{name:"taxEnc",type:"bytes32"}], stateMutability:"nonpayable", type:"function" },
+        { inputs:[], name:"getLastTax", outputs:[{name:"",type:"bytes32"}], stateMutability:"view", type:"function" }
+      ];
+
+      let provider, signer, user, relayer, tax; let step = 0;
+      const log = (msg) => { const line = `[${++step}] ${msg}`; debugDiv.textContent += `${new Date().toLocaleTimeString()}: ${line}\n`; debugDiv.scrollTop = debugDiv.scrollHeight; console.log(line); };
+      const toHex = (u8) => Array.from(u8).map(b=>b.toString(16).padStart(2,"0")).join("");
+
+      const SEPOLIA_HEX = "0xaa36a7"; const SEPOLIA_BIG = 11155111n;
+      async function ensureSepolia(){
+        if(!window.ethereum) throw new Error("MetaMask не найден");
+        const currentHex = await window.ethereum.request({ method:"eth_chainId" });
+        if (BigInt(currentHex) !== SEPOLIA_BIG) {
+          log(`Switching network to Sepolia... Current chainId: ${currentHex}`);
+          try { await window.ethereum.request({ method:"wallet_switchEthereumChain", params:[{ chainId: SEPOLIA_HEX }] }); }
+          catch(err){ if(err?.code===4902){ await window.ethereum.request({ method:"wallet_addEthereumChain", params:[{ chainId: SEPOLIA_HEX, chainName:"Sepolia", nativeCurrency:{ name:"SepoliaETH", symbol:"SEP", decimals:18 }, rpcUrls:["https://sepolia.infura.io/v3/"], blockExplorerUrls:["https://sepolia.etherscan.io"] }] }); } else { throw err; } }
+        }
+      }
+      if (window.ethereum?.on) {
+        window.ethereum.on("chainChanged", () => window.location.reload());
+        window.ethereum.on("accountsChanged", () => window.location.reload());
+      }
+
+      async function connectMetaMask(){
+        log("Checking window.ethereum...");
+        if (!window.ethereum || typeof window.ethereum.request !== "function") { status.textContent = "❌ MetaMask is not installed or does not support EIP-1193"; return; }
+        try {
+          await ensureSepolia();
+          log("Creating BrowserProvider...");
+          provider = new BrowserProvider(window.ethereum);
+          await provider.send("eth_requestAccounts", []);
+          signer = await provider.getSigner();
+          user = await signer.getAddress();
+          const network = await provider.getNetwork();
+          if (network.chainId !== SEPOLIA_BIG) { status.textContent = "❌ Please switch to Sepolia network"; return; }
+
+          status.textContent = `✅ Connected: ${user.slice(0,6)}...${user.slice(-4)}`;
+          connectBtn.disabled = true; incomeInput.disabled = false; calcBtn.disabled = false; getResultBtn.disabled = false;
+
+          log("Initializing Relayer SDK...");
+          await initSDK();
+          log("Relayer SDK initialized");
+
+          const kp = await generateKeypair();
+          const pubHex = "0x" + toHex(kp.publicKey); const privHex = "0x" + toHex(kp.privateKey);
+
+          try { const code = await provider.getCode(KMS_ADDRESS); if (code === "0x") throw new Error(`KMS contract not found at: ${KMS_ADDRESS}`); log(`KMS contract exists: ${KMS_ADDRESS}, code length: ${code.length} bytes`); }
+          catch(e){ status.textContent = "❌ Error checking KMS contract"; log(`Error checking KMS contract: ${e.message}`); return; }
+
+          const relayerConfig = { ...SepoliaConfig, network: window.ethereum, relayerUrl: RELAYER_URL, user: { publicKey: pubHex, privateKey: privHex }, debug: true };
+          relayer = await createInstance(relayerConfig); log("Relayer ready ✅");
+
+          tax = new Contract(CONTRACT_ADDRESS, taxAbi, signer); log(`Contract initialized: ${CONTRACT_ADDRESS}`);
+        } catch (e) { status.textContent = "❌ MetaMask connection error: " + e.message; log(`MetaMask connection error: ${e.message}`); console.error(e); }
+      }
+
+      window.addEventListener("load", () => { log("Page loaded, attaching handlers"); connectBtn.onclick = connectMetaMask; });
+
+      calcBtn.onclick = async () => {
+        if (!signer || !relayer || !tax) { status.textContent = "❌ Connect MetaMask first"; log("MetaMask not connected"); return; }
+        const income = BigInt(incomeInput.value); if (income < 0n) { status.textContent = "❌ Income must be non-negative integer"; return; }
+        calcBtn.disabled = true; getResultBtn.disabled = true; result.textContent = ""; status.textContent = "⏳ Calculating tax..."; step = 0;
+        try {
+          log(`income=${income.toString()}`);
+          const buf = relayer.createEncryptedInput(CONTRACT_ADDRESS, user); buf.add64(income);
+          const { handles, inputProof } = await buf.encrypt();
+          const hIncome = "0x" + toHex(handles[0]); const proof = "0x" + toHex(inputProof);
+          log(`hIncome: ${hIncome}`); log(`proof: ${proof.slice(0,62)}…`);
+          const tx = await tax.calculateTax(hIncome, proof, { gasLimit: 3_000_000 }); log(`txHash: ${tx.hash}`); await tx.wait();
+          const encHex = await tax.getLastTax(); log(`encTax (getLastTax): ${encHex}`);
+          const kp = await generateKeypair(); const pairs = [{ handle: encHex, contractAddress: CONTRACT_ADDRESS }];
+          const startTs = Math.floor(Date.now()/1000).toString(); const days = "7";
+          const eip712 = relayer.createEIP712(kp.publicKey, [CONTRACT_ADDRESS], startTs, days);
+          const sig = await signer.signTypedData(eip712.domain, { UserDecryptRequestVerification: eip712.types.UserDecryptRequestVerification }, eip712.message);
+          const out = await relayer.userDecrypt(pairs, kp.privateKey, kp.publicKey, sig.replace("0x",""), [CONTRACT_ADDRESS], user, startTs, days);
+          let decrypted = out[encHex]; if (typeof decrypted === "bigint") decrypted = Number(decrypted);
+          // divide by 100 on frontend if your contract stores income*13 without division
+          decrypted = Math.floor(decrypted / 100);
+          log(`decrypted (tax): ${decrypted}`);
+          status.textContent = "✅ Tax calculated"; result.textContent = `💸 Tax (13%): ${decrypted}`;
+        } catch (e) { status.textContent = `❌ Error: ${e.message}`; log(`Operation error: ${e.message}`); console.error(e); }
+        finally { calcBtn.disabled = false; getResultBtn.disabled = false; }
+      };
+
+      getResultBtn.onclick = async () => {
+        if (!signer || !relayer || !tax) { status.textContent = "❌ Connect MetaMask first"; log("MetaMask not connected"); return; }
+        calcBtn.disabled = true; getResultBtn.disabled = true; result.textContent = ""; status.textContent = "🔓 Retrieving last tax..."; step = 0;
+        try {
+          const encHex = await tax.getLastTax(); log(`encTax (getLastTax): ${encHex}`);
+          const kp = await generateKeypair(); const pairs = [{ handle: encHex, contractAddress: CONTRACT_ADDRESS }];
+          const startTs = Math.floor(Date.now()/1000).toString(); const days = "7";
+          const eip712 = relayer.createEIP712(kp.publicKey, [CONTRACT_ADDRESS], startTs, days);
+          const sig = await signer.signTypedData(eip712.domain, { UserDecryptRequestVerification: eip712.types.UserDecryptRequestVerification }, eip712.message);
+          const out = await relayer.userDecrypt(pairs, kp.privateKey, kp.publicKey, sig.replace("0x",""), [CONTRACT_ADDRESS], user, startTs, days);
+          let decrypted = out[encHex]; if (typeof decrypted === "bigint") decrypted = Number(decrypted);
+          decrypted = Math.floor(decrypted / 100);
+          status.textContent = "✅ Result retrieved"; result.textContent = `💸 Last tax (13%): ${decrypted}`;
+        } catch (e) { status.textContent = `❌ Error: ${e.message}`; log(`Error retrieving result: ${e.message}`); console.error(e); }
+        finally { calcBtn.disabled = false; getResultBtn.disabled = false; }
+      };
+    </script>
+  </body>
+</html>
